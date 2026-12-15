@@ -3,12 +3,16 @@
 #   dist/SerialMonitor-<version>-macos.dmg
 # Run from anywhere:  tool/package_macos.sh
 #
-# Optional, for builds you hand to other people (needs an Apple Developer account):
+# Signing, in order of preference:
 #   SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"  sign with that certificate
+#     (needs an Apple Developer account), and optionally
 #   NOTARY_PROFILE=<name>   also notarize, using credentials saved once with
 #                           xcrun notarytool store-credentials <name>
-# Without them the app is ad-hoc signed: fine on the Mac that built it; on
-# another Mac, see "Opening an unsigned build" in docs/PACKAGING.md.
+#   Otherwise, if the self-signed identity named by LOCAL_SIGN_IDENTITY is in the
+#   keychain, sign with it. The signature then stays the same across rebuilds, so
+#   macOS keeps the app's privacy permissions. Not notarized: only for this Mac.
+#   Otherwise the app stays ad-hoc signed: fine on the Mac that built it; on
+#   another Mac, see "Opening an unsigned build" in docs/PACKAGING.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,12 +22,24 @@ version=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' pubspec.yaml)
 app="build/macos/Build/Products/Release/Serial Monitor.app"
 out="dist/SerialMonitor-$version-macos.dmg"
 
+local_identity="${LOCAL_SIGN_IDENTITY:-Michael Rich Local Code Signing}"
+identity="${SIGN_IDENTITY:-}"
+timestamp=(--timestamp)
+if [[ -z "$identity" ]] && security find-identity -v -p codesigning | grep -qF "\"$local_identity\""; then
+  identity="$local_identity"
+  # A self-signed certificate gets no secure timestamp from Apple.
+  timestamp=(--timestamp=none)
+fi
+
 flutter build macos --release
 
-if [[ -n "${SIGN_IDENTITY:-}" ]]; then
-  codesign --force --deep --options runtime --timestamp \
+if [[ -n "$identity" ]]; then
+  echo "Signing with: $identity"
+  codesign --force --deep --options runtime "${timestamp[@]}" \
     --entitlements macos/Runner/Release.entitlements \
-    --sign "$SIGN_IDENTITY" "$app"
+    --sign "$identity" "$app"
+else
+  echo "No signing identity found: the app stays ad-hoc signed."
 fi
 codesign --verify --deep --strict "$app"
 
@@ -37,8 +53,10 @@ rm -f "$out"
 hdiutil create -quiet -volname "Serial Monitor $version" -srcfolder "$stage" \
   -fs HFS+ -format UDZO "$out"
 
+if [[ -n "$identity" ]]; then
+  codesign "${timestamp[@]}" --sign "$identity" "$out"
+fi
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
-  codesign --timestamp --sign "$SIGN_IDENTITY" "$out"
   if [[ -n "${NOTARY_PROFILE:-}" ]]; then
     xcrun notarytool submit "$out" --keychain-profile "$NOTARY_PROFILE" --wait
     xcrun stapler staple "$out"
