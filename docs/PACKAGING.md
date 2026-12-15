@@ -15,7 +15,13 @@ that platform. For machine setup, see [MAC_SETUP.md](MAC_SETUP.md) and
 The disk image holds `Serial Monitor.app` and an Applications shortcut.
 Drag the app across to install it.
 
-By default the app is *ad-hoc signed*. That's fine on the Mac that built
+If the keychain holds the self-signed identity named in
+`tool/package_macos.sh` (`LOCAL_SIGN_IDENTITY` overrides the name), the
+script signs the app and disk image with it. Its signature stays the same
+across rebuilds, so macOS keeps the permissions it granted the app. It isn't
+notarized, so it only opens without warnings on that Mac.
+
+Without that identity the app is *ad-hoc signed*. That's fine on the Mac that built
 it. On another Mac, Gatekeeper blocks a downloaded ad-hoc-signed app (see
 below). To ship a build that opens without warnings, you need an Apple
 Developer account and a *Developer ID Application* certificate in your
