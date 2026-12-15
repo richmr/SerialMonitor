@@ -25,17 +25,21 @@ out="dist/SerialMonitor-$version-macos.dmg"
 local_identity="${LOCAL_SIGN_IDENTITY:-Michael Rich Local Code Signing}"
 identity="${SIGN_IDENTITY:-}"
 timestamp=(--timestamp)
+runtime=(--options runtime)
 if [[ -z "$identity" ]] && security find-identity -v -p codesigning | grep -qF "\"$local_identity\""; then
   identity="$local_identity"
-  # A self-signed certificate gets no secure timestamp from Apple.
+  # A self-signed certificate gets no secure timestamp from Apple, and has no
+  # Team ID. The hardened runtime (needed only for notarization) would then
+  # refuse to load the app's own frameworks, so leave it off.
   timestamp=(--timestamp=none)
+  runtime=()
 fi
 
 flutter build macos --release
 
 if [[ -n "$identity" ]]; then
   echo "Signing with: $identity"
-  codesign --force --deep --options runtime "${timestamp[@]}" \
+  codesign --force --deep ${runtime[@]+"${runtime[@]}"} "${timestamp[@]}" \
     --entitlements macos/Runner/Release.entitlements \
     --sign "$identity" "$app"
 else
