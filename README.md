@@ -148,9 +148,10 @@ With a value graphed in the log panel, **Plot in window** opens a floating plot.
 ![Typing "period sine 500" with autocomplete, then sending it](docs/images/command.gif)
 
 Type a command in the box at the bottom and press **Enter**. If the firmware
-announces its commands (see below), they autocomplete as you type, and the
-picker button on the left lists them all with their arguments and a
-description:
+announces its commands (see below), they autocomplete as you type, along
+with commands you sent before. Press **Tab** to take the highlighted
+suggestion (**↑**/**↓** move the highlight), or click one. The picker button
+on the left lists every command with its arguments and a description:
 
 ![Command picker listing every command the device announced](docs/images/commands.png)
 

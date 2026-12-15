@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
@@ -136,20 +137,41 @@ class _CommandBarState extends State<CommandBar> {
               fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
                 _controller = controller;
                 _focusNode = focusNode;
-                return TextField(
-                  controller: controller,
-                  focusNode: focusNode,
-                  style: kMono,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    hintText: connected ? 'Type a command, Enter to send' : 'Connect to send commands',
+                // Tab takes the highlighted suggestion (arrow keys move the
+                // highlight). With no suggestions showing, Tab moves focus as usual.
+                return Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (node, event) {
+                    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.tab) {
+                      return KeyEventResult.ignored;
+                    }
+                    if (HardwareKeyboard.instance.isShiftPressed ||
+                        HardwareKeyboard.instance.isMetaPressed ||
+                        HardwareKeyboard.instance.isControlPressed ||
+                        HardwareKeyboard.instance.isAltPressed) {
+                      return KeyEventResult.ignored;
+                    }
+                    if (_suggestions(controller.value).isEmpty) return KeyEventResult.ignored;
+                    onFieldSubmitted();
+                    return KeyEventResult.handled;
+                  },
+                  child: TextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    style: kMono,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                      hintText:
+                          connected ? 'Type a command, Tab to complete, Enter to send' : 'Connect to send commands',
+                    ),
+                    // Enter sends exactly what is typed; keep the focus for the next one.
+                    onEditingComplete: () {},
+                    onSubmitted: (_) => _submit(),
                   ),
-                  // Enter sends exactly what is typed; keep the focus for the next one.
-                  onEditingComplete: () {},
-                  onSubmitted: (_) => _submit(),
                 );
               },
               optionsViewBuilder: (context, onSelected, options) {

@@ -7,6 +7,7 @@ import 'package:serial_monitor/app_controller.dart';
 import 'package:serial_monitor/main.dart';
 import 'package:serial_monitor/model/message_store.dart';
 import 'package:serial_monitor/model/plot.dart';
+import 'package:serial_monitor/ui/command_bar.dart';
 import 'package:serial_monitor/ui/detail_panel.dart';
 import 'package:serial_monitor/ui/plot_chart.dart';
 import 'package:serial_monitor/ui/plot_panel.dart';
@@ -154,5 +155,33 @@ void main() {
     await tester.tap(find.byTooltip('Show the plot window'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(PlotPanel), findsOneWidget);
+  });
+
+  testWidgets('Tab puts the highlighted suggestion in the command box', (tester) async {
+    final app = AppController(FakeTransport(), store: MessageStore(notifyInterval: Duration.zero));
+    addTearDown(app.dispose);
+    app.history.addAll(<String>['period sine 500', 'period square 200']);
+    await tester.pumpWidget(SerialMonitorApp(app: app));
+
+    final field = find.descendant(of: find.byType(CommandBar), matching: find.byType(TextField));
+    await tester.tap(field);
+    await tester.enterText(field, 'per');
+    await tester.pumpAndSettle();
+    expect(find.text('sent earlier'), findsNWidgets(2));
+
+    // Tab takes the first (highlighted) suggestion and closes the list.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, 'period sine 500');
+    expect(find.text('sent earlier'), findsNothing);
+    expect(tester.binding.focusManager.primaryFocus, tester.widget<TextField>(field).focusNode);
+
+    // Arrow down moves the highlight; Tab takes that one instead.
+    await tester.enterText(field, 'period s');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, 'period square 200');
   });
 }
